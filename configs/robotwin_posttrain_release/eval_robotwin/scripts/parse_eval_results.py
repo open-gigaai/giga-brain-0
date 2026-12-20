@@ -53,6 +53,10 @@ def parse_log(log_path: Path, accepted_totals: set[int]) -> tuple[str, str]:
     except OSError as exc:
         return "error", f"读取失败: {exc}"
 
+    failure = re.search(r'\[客户端\d+\] \S+/\S+ 异常退出$', text, re.MULTILINE)
+    if failure:
+        return 'error', failure.group(0)
+
     # 「已启动」：外层 launcher 写的 "开始: <日期>"，或客户端自己的启动横幅
     has_start = (
         bool(re.search(r"开始.*\d{4}-\d{2}-\d{2}", text))
@@ -60,7 +64,6 @@ def parse_log(log_path: Path, accepted_totals: set[int]) -> tuple[str, str]:
         or "Test episodes" in text
     )
     # 「正常跑完」：外层的 "结束: <日期>"，或客户端最后的 "Results saved to"
-    # 两者都只在评估循环走完后出现；崩溃/中断都不会有。
     has_end = (
         bool(re.search(r"结束.*\d{4}-\d{2}-\d{2}", text))
         or "Results saved to" in text
