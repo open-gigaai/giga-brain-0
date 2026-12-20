@@ -161,6 +161,7 @@ while IFS=$'\t' read -r CLIENT_ID TASKS_STR LOAD; do
         task_config/demo_randomized.yml > "${CONFIG_RAND}"
     fi
 
+    CLIENT_FAILED=0
     for TASK in "${SUBSET[@]}"; do
       for SETTING in demo_clean demo_randomized; do
         if [ "${SETTING}" = demo_clean ]; then
@@ -170,7 +171,7 @@ while IFS=$'\t' read -r CLIENT_ID TASKS_STR LOAD; do
         fi
         TASK_LOG="${LOG_DIR}/${TASK}_${SETTING}.log"
         echo "[客户端${CLIENT_ID} | GPU${GPU}] 开始: $(date '+%F %T')" > "${TASK_LOG}"
-        "${PYTHON}" -u "${CLIENT_SCRIPT}" \
+        if ! "${PYTHON}" -u "${CLIENT_SCRIPT}" \
           --config "${CFG}" \
           --task_name "${TASK}" \
           --ckpt_setting "${SETTING}" \
@@ -182,13 +183,18 @@ while IFS=$'\t' read -r CLIENT_ID TASKS_STR LOAD; do
           --image_mode float_native \
           --pos_lookahead_step "${POS_LOOKAHEAD_STEP}" \
           --save_dir "${SAVE_ROOT}" \
-          >> "${TASK_LOG}" 2>&1 || \
+          >> "${TASK_LOG}" 2>&1; then
+          CLIENT_FAILED=1
           echo "[客户端${CLIENT_ID}] ${TASK}/${SETTING} 异常退出" >> "${TASK_LOG}"
+        fi
         echo "[客户端${CLIENT_ID} | GPU${GPU}] 结束: $(date '+%F %T')" >> "${TASK_LOG}"
       done
     done
 
-    [ "${SAVE_VIDEO}" -eq 0 ] && rm -f "${CONFIG_CLEAN}" "${CONFIG_RAND}"
+    if [ "${SAVE_VIDEO}" -eq 0 ]; then
+      rm -f "${CONFIG_CLEAN}" "${CONFIG_RAND}"
+    fi
+    exit "${CLIENT_FAILED}"
   ) &
 
   PIDS+=($!)
